@@ -59,7 +59,7 @@ pub fn apply(ctx: &egui::Context, dark: bool) {
         w.rounding = Rounding::same(3.0);
     }
     v.selection.bg_fill = ACCENT.linear_multiply(0.35);
-    v.selection.stroke = Stroke::new(1.0, ACCENT);
+    v.selection.stroke = Stroke::new(1.0_f32, ACCENT);
     ctx.set_visuals(v);
 }
 

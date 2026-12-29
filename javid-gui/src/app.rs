@@ -113,7 +113,8 @@ impl JavidApp {
             self.toast("برای راه‌اندازی تونل، Javid را با sudo/administrator اجرا کنید.");
             return;
         }
-        let args = ["--config", self.cfg_path.to_string_lossy().as_ref(), "start"];
+        let cfg_path = self.cfg_path.to_string_lossy();
+        let args = ["--config", cfg_path.as_ref(), "start"];
         match model::spawn_logged(&bin, &args) {
             Ok(proc) => {
                 self.running = Some(proc);
@@ -329,7 +330,7 @@ impl JavidApp {
         ui.add_space(6.0);
         let rect = ui.available_rect_before_wrap();
         let range = egui::Rangef::new(rect.left(), rect.right());
-        ui.painter().hline(range, ui.cursor().top(), egui::Stroke::new(1.0, theme::divider(self.dark)));
+        ui.painter().hline(range, ui.cursor().top(), egui::Stroke::new(1.0_f32, theme::divider(self.dark)));
         ui.add_space(10.0);
     }
 
