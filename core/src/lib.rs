@@ -651,6 +651,9 @@ pub fn uninstall_ca() -> Result<Vec<String>> {
 
 /// Write a file that holds secrets (token, CA key). Created as 0600 from the start,
 /// and tightened if the file already existed with looser permissions.
+/// Unix-only (relies on POSIX file-mode bits); javid-server/javid-client, the only
+/// callers, are built for Linux only.
+#[cfg(unix)]
 pub fn write_secret_file(path: &std::path::Path, contents: &str) -> Result<()> {
     use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
     let mut f = std::fs::OpenOptions::new()
