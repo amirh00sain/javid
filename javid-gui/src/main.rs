@@ -5,6 +5,7 @@
 
 mod app;
 mod model;
+mod rtl;
 mod theme;
 
 fn main() -> eframe::Result<()> {

@@ -1,7 +1,7 @@
-//! Visual tokens: a warm, paper-like light mode and a near-black dark mode, a single
-//! violet accent reserved for the primary action, and numbered sidebar entries (the
-//! content is a sequence of pages, so the 01..04 numbering encodes navigation order,
-//! not decoration).
+//! Visual tokens approximating the provided mockup: a warm, paper-like light mode and a
+//! near-black dark mode, a single rust/terracotta accent reserved for the primary action,
+//! and numbered sidebar entries (the content really is a sequence of setting pages, so the
+//! 01..14 numbering encodes real navigation order, not decoration).
 
 use egui::{Color32, FontId, Rounding, Stroke, TextStyle, Visuals};
 
@@ -10,8 +10,30 @@ pub const ACCENT: Color32 = Color32::from_rgb(0x77, 0x23, 0xEF); // start-tunnel
 pub const ACCENT_HOVER: Color32 = Color32::from_rgb(0x66, 0x1D, 0xD1);
 
 pub fn install_fonts(ctx: &egui::Context) {
-    // English-only UI: egui's built-in fonts cover everything we render (Latin text,
-    // digits, punctuation), so no custom font is bundled or loaded.
+    // The UI is bilingual (fa/en), but egui's built-in fonts have no Persian/Arabic
+    // glyphs, so Persian text rendered as empty boxes. Vazirmatn (OFL-1.1, bundled in
+    // assets/fonts/) covers Persian/Arabic plus Latin, so it replaces the default
+    // proportional font outright rather than being added only as a fallback -- that
+    // keeps fa and en text visually consistent instead of switching typefaces mid-UI.
+    // Note: egui does not shape Arabic-script text (no letter joining/reordering), so
+    // Persian renders with disconnected letter forms; it is at least fully legible now.
+    let mut fonts = egui::FontDefinitions::default();
+    fonts.font_data.insert(
+        "vazirmatn".to_owned(),
+        egui::FontData::from_static(include_bytes!("../assets/fonts/Vazirmatn-Regular.ttf")),
+    );
+    fonts
+        .families
+        .entry(egui::FontFamily::Proportional)
+        .or_default()
+        .insert(0, "vazirmatn".to_owned());
+    fonts
+        .families
+        .entry(egui::FontFamily::Monospace)
+        .or_default()
+        .push("vazirmatn".to_owned());
+    ctx.set_fonts(fonts);
+
     let mut style = (*ctx.style()).clone();
     style.text_styles = [
         (TextStyle::Heading, FontId::proportional(22.0)),

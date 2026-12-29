@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-shot installer for javid-server. Run on the server as root:
-#   curl -fsSL https://raw.githubusercontent.com/amith00sain/javid/main/deploy/start.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/amirh00sain/javid/main/deploy/start.sh | sudo bash
 #
 # What it does:
 #   - downloads the javid-server binary from this repo's latest GitHub Release
@@ -8,11 +8,11 @@
 #   - installs the `javid` management menu to /usr/local/bin/javid (already on PATH)
 #   - installs + enables a systemd unit so javid-server always runs and restarts on boot
 #
-# Built from github.com/amith00sain/javid -- change REPO below (or export JAVID_REPO)
+# Built from github.com/amirh00sain/javid -- change REPO below (or export JAVID_REPO)
 # if you publish your own fork under a different owner/repo.
 set -euo pipefail
 
-REPO="${JAVID_REPO:-amith00sain/javid}"
+REPO="${JAVID_REPO:-amirh00sain/javid}"
 BIN_DIR="/usr/local/bin"
 CONF_DIR="/etc/javid-server"
 STATE_DIR="/var/lib/javid-server"
@@ -31,7 +31,7 @@ detect_arch() {
   case "$(uname -m)" in
     x86_64|amd64) echo "x86_64" ;;
     aarch64|arm64) echo "aarch64" ;;
-    *) echo "unsupported CPU architecture: $(uname -m)" >&2; exit 1 ;;
+    *) echo "Unsupported CPU architecture: $(uname -m)" >&2; exit 1 ;;
   esac
 }
 
@@ -43,7 +43,7 @@ fetch_binary() {
   tmp="$(mktemp)"
   echo "Downloading ${asset} from ${REPO} ..."
   if ! curl -fsSL "$url" -o "$tmp"; then
-    echo "Download failed. Make sure a GitHub Release has been published and REPO is set correctly (currently: ${REPO})." >&2
+    echo "Download failed. Make sure a Release is published and REPO is set correctly (currently: ${REPO})." >&2
     rm -f "$tmp"
     exit 1
   fi
@@ -58,7 +58,7 @@ fetch_javid() {
   if curl -fsSL "$url" -o "$tmp"; then
     install -m 0755 "$tmp" "${BIN_DIR}/javid"
   else
-    echo "Downloading javid failed; using the copy that ships with this script instead." >&2
+    echo "Failed to download javid; using the copy bundled with this script." >&2
   fi
   rm -f "$tmp"
 }
@@ -73,7 +73,7 @@ EOF
     cat > "$CFG_PATH" <<EOF
 {"listen":"0.0.0.0:1234","token":"CHANGE-ME","public_ip":""}
 EOF
-    echo "Created a default javid-server.json at ${CFG_PATH} -- make sure to change the token." >&2
+    echo "A default javid-server.json was created at ${CFG_PATH} -- be sure to change the token." >&2
   fi
   cat > "$UNIT_PATH" <<EOF
 [Unit]
@@ -106,7 +106,7 @@ main() {
   write_unit
   echo
   echo "Installed. Status: systemctl status javid-server"
-  echo "Manage: javid"
+  echo "Management: javid"
 }
 
 main "$@"

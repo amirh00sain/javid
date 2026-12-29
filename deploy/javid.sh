@@ -12,7 +12,7 @@ REPO="${JAVID_REPO:-amith00sain/javid}"
 
 need_root() {
   if [ "$(id -u)" -ne 0 ]; then
-    echo "This option needs root; run javid with sudo." >&2
+    echo "This option requires root. Run javid with sudo." >&2
     return 1
   fi
 }
@@ -33,7 +33,7 @@ action_reinstall() {
 
 action_uninstall() {
   need_root || return
-  read -r -p "Are you sure? The service and installed files will be removed (including config and token). [y/N] " ans
+  read -r -p "Are you sure? The service and installed files will be removed (including config/token). [y/N] " ans
   case "$ans" in
     y|Y)
       systemctl disable --now "$UNIT" 2>/dev/null || true
@@ -41,7 +41,7 @@ action_uninstall() {
       systemctl daemon-reload
       rm -f "${BIN_DIR}/javid-server"
       rm -rf "$CONF_DIR" "/var/lib/javid-server"
-      echo "Removed. (To remove the javid menu as well: rm -f ${BIN_DIR}/javid)"
+      echo "Removed. (To remove javid itself too: rm -f ${BIN_DIR}/javid)"
       ;;
     *) echo "Cancelled." ;;
   esac
@@ -50,7 +50,7 @@ action_uninstall() {
 action_log() {
   journalctl -u "$UNIT" -n 200 --no-pager
   echo
-  read -r -p "Press Enter to follow the log live, or Ctrl+C to exit... " _ || true
+  read -r -p "Press Enter to follow the live log, or Ctrl+C to exit... " _ || true
   journalctl -u "$UNIT" -f
 }
 
@@ -73,9 +73,9 @@ action_status() {
   if [ -n "$line" ]; then
     up="$(echo "$line" | awk '{print $(NF-1)}')"
     down="$(echo "$line" | awk '{print $NF}')"
-    echo "Traffic since the last start -- up: $(human_bytes "$up")   down: $(human_bytes "$down")"
+    echo "Traffic since last start -- up: $(human_bytes "$up")   down: $(human_bytes "$down")"
   else
-    echo "No stats recorded yet (the service just started or no client has connected)."
+    echo "No stats yet (the service just started or no client has connected)."
   fi
 }
 
@@ -107,7 +107,7 @@ action_change_port() {
 menu() {
   cat <<EOF
 
-javid -- javid-server management
+javid -- javid-server manager
 --------------------------------
 1) reinstall
 2) uninstall
@@ -116,7 +116,7 @@ javid -- javid-server management
 5) turn off
 6) turn on
 7) change port
-0) exit
+0) Exit
 EOF
   read -r -p "> " choice
   case "$choice" in
