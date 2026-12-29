@@ -3,6 +3,10 @@ name = "javid-core"
 version = "0.1.0"
 edition = "2021"
 
+[lib]
+name = "javid"
+path = "src/lib.rs"
+
 [[bin]]
 name = "javid-server"
 path = "src/bin/javid-server.rs"

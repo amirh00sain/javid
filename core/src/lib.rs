@@ -767,6 +767,7 @@ pub fn is_safe_spoof_src(ip: &str) -> bool {
 
 /// Send a raw IPv4 TCP SYN with a spoofed source IP (requires CAP_NET_RAW).
 /// `allow_public_dst` is only for controlled empirical tests with a reserved/private source.
+#[cfg(unix)]
 pub fn send_spoofed_syn(spoof_src: &str, dst: &str, dport: u16, allow_public_dst: bool) -> Result<()> {
     if !is_safe_spoof_src(spoof_src) {
         bail!(
@@ -827,6 +828,7 @@ pub fn send_spoofed_syn(spoof_src: &str, dst: &str, dport: u16, allow_public_dst
 /// Experimental, not used by the data path: craft a raw IPv4 TCP PSH+ACK toward a client
 /// IP:port (lab only). A kernel drops segments that match no socket, so this cannot deliver
 /// a response to the client's TCP connection. Kept as a lab diagnostic only.
+#[cfg(unix)]
 pub fn send_raw_reply(
     src: &str,
     dst: &str,
