@@ -10,9 +10,30 @@ pub const ACCENT: Color32 = Color32::from_rgb(0x77, 0x23, 0xEF); // start-tunnel
 pub const ACCENT_HOVER: Color32 = Color32::from_rgb(0x66, 0x1D, 0xD1);
 
 pub fn install_fonts(ctx: &egui::Context) {
-    // Default bundled fonts only -- keeps the binary small and avoids license questions
-    // around third-party font files. Sizes are tuned to read like the mockup's mix of a
-    // plain sans for prose and a monospace for addresses/counters.
+    // The UI is bilingual (fa/en), but egui's built-in fonts have no Persian/Arabic
+    // glyphs, so Persian text rendered as empty boxes. Vazirmatn (OFL-1.1, bundled in
+    // assets/fonts/) covers Persian/Arabic plus Latin, so it replaces the default
+    // proportional font outright rather than being added only as a fallback -- that
+    // keeps fa and en text visually consistent instead of switching typefaces mid-UI.
+    // Note: egui does not shape Arabic-script text (no letter joining/reordering), so
+    // Persian renders with disconnected letter forms; it is at least fully legible now.
+    let mut fonts = egui::FontDefinitions::default();
+    fonts.font_data.insert(
+        "vazirmatn".to_owned(),
+        egui::FontData::from_static(include_bytes!("../assets/fonts/Vazirmatn-Regular.ttf")),
+    );
+    fonts
+        .families
+        .entry(egui::FontFamily::Proportional)
+        .or_default()
+        .insert(0, "vazirmatn".to_owned());
+    fonts
+        .families
+        .entry(egui::FontFamily::Monospace)
+        .or_default()
+        .push("vazirmatn".to_owned());
+    ctx.set_fonts(fonts);
+
     let mut style = (*ctx.style()).clone();
     style.text_styles = [
         (TextStyle::Heading, FontId::proportional(22.0)),
