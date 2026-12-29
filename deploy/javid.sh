@@ -12,7 +12,7 @@ REPO="${JAVID_REPO:-amith00sain/javid}"
 
 need_root() {
   if [ "$(id -u)" -ne 0 ]; then
-    echo "این گزینه نیاز به root دارد؛ javid را با sudo اجرا کنید." >&2
+    echo "This option needs root; run javid with sudo." >&2
     return 1
   fi
 }
@@ -27,13 +27,13 @@ current_port() {
 
 action_reinstall() {
   need_root || return
-  echo "در حال نصب مجدد javid-server از ${REPO} ..."
+  echo "Reinstalling javid-server from ${REPO} ..."
   JAVID_REPO="$REPO" bash <(curl -fsSL "https://raw.githubusercontent.com/${REPO}/main/deploy/start.sh")
 }
 
 action_uninstall() {
   need_root || return
-  read -r -p "مطمئن هستید؟ سرویس و فایل‌های نصب حذف می‌شوند (پیکربندی/توکن هم). [y/N] " ans
+  read -r -p "Are you sure? The service and installed files will be removed (including config and token). [y/N] " ans
   case "$ans" in
     y|Y)
       systemctl disable --now "$UNIT" 2>/dev/null || true
@@ -41,16 +41,16 @@ action_uninstall() {
       systemctl daemon-reload
       rm -f "${BIN_DIR}/javid-server"
       rm -rf "$CONF_DIR" "/var/lib/javid-server"
-      echo "حذف شد. (برای حذف کامل javid هم: rm -f ${BIN_DIR}/javid)"
+      echo "Removed. (To remove the javid menu as well: rm -f ${BIN_DIR}/javid)"
       ;;
-    *) echo "لغو شد." ;;
+    *) echo "Cancelled." ;;
   esac
 }
 
 action_log() {
   journalctl -u "$UNIT" -n 200 --no-pager
   echo
-  read -r -p "برای دنبال‌کردن زنده‌ی لاگ، Enter بزنید یا Ctrl+C بزنید تا خارج شوید... " _ || true
+  read -r -p "Press Enter to follow the log live, or Ctrl+C to exit... " _ || true
   journalctl -u "$UNIT" -f
 }
 
@@ -67,47 +67,47 @@ human_bytes() {
 action_status() {
   systemctl --no-pager status "$UNIT" || true
   echo
-  echo "پورت فعلی: $(current_port)"
+  echo "Current port: $(current_port)"
   local line up down
   line="$(journalctl -u "$UNIT" --no-pager | grep -E '^.*STAT [0-9]+ [0-9]+$' | tail -1 || true)"
   if [ -n "$line" ]; then
     up="$(echo "$line" | awk '{print $(NF-1)}')"
     down="$(echo "$line" | awk '{print $NF}')"
-    echo "ترافیک از زمان آخرین اجرا -- بالا: $(human_bytes "$up")   پایین: $(human_bytes "$down")"
+    echo "Traffic since the last start -- up: $(human_bytes "$up")   down: $(human_bytes "$down")"
   else
-    echo "هنوز آماری ثبت نشده (سرویس تازه بالا آمده یا کلاینتی وصل نشده)."
+    echo "No stats recorded yet (the service just started or no client has connected)."
   fi
 }
 
 action_off() {
   need_root || return
   systemctl stop "$UNIT"
-  echo "خاموش شد."
+  echo "Stopped."
 }
 
 action_on() {
   need_root || return
   systemctl start "$UNIT"
-  echo "روشن شد."
+  echo "Started."
 }
 
 action_change_port() {
   need_root || return
-  read -r -p "پورت جدید: " newport
+  read -r -p "New port: " newport
   if ! [[ "$newport" =~ ^[0-9]+$ ]] || [ "$newport" -lt 1 ] || [ "$newport" -gt 65535 ]; then
-    echo "پورت نامعتبر." >&2
+    echo "Invalid port." >&2
     return 1
   fi
   mkdir -p "$CONF_DIR"
   printf 'PORT=%s\n' "$newport" > "$ENV_PATH"
   systemctl restart "$UNIT"
-  echo "پورت به ${newport} تغییر کرد و سرویس ری‌استارت شد."
+  echo "Port changed to ${newport} and the service was restarted."
 }
 
 menu() {
   cat <<EOF
 
-javid -- مدیریت javid-server
+javid -- javid-server management
 --------------------------------
 1) reinstall
 2) uninstall
@@ -116,7 +116,7 @@ javid -- مدیریت javid-server
 5) turn off
 6) turn on
 7) change port
-0) خروج
+0) exit
 EOF
   read -r -p "> " choice
   case "$choice" in
@@ -128,7 +128,7 @@ EOF
     6) action_on ;;
     7) action_change_port ;;
     0) exit 0 ;;
-    *) echo "گزینه‌ی نامعتبر." ;;
+    *) echo "Invalid option." ;;
   esac
 }
 

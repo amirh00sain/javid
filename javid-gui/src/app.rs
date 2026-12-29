@@ -106,11 +106,11 @@ impl JavidApp {
             return;
         }
         let Some(bin) = self.client_binary() else {
-            self.toast("javid-client را کنار Javid پیدا نکردم.");
+            self.toast("Could not find javid-client next to Javid.");
             return;
         };
         if !model::is_elevated() {
-            self.toast("برای راه‌اندازی تونل، Javid را با sudo/administrator اجرا کنید.");
+            self.toast("Run Javid as root/administrator to start the tunnel.");
             return;
         }
         let cfg_path = self.cfg_path.to_string_lossy();
@@ -124,7 +124,7 @@ impl JavidApp {
                 self.down_rate = 0.0;
                 self.last_sample = Instant::now();
             }
-            Err(e) => self.toast(format!("شروع نشد: {e:#}")),
+            Err(e) => self.toast(format!("Could not start: {e:#}")),
         }
     }
 
@@ -132,16 +132,16 @@ impl JavidApp {
         if let Some(mut r) = self.running.take() {
             let _ = r.child.kill();
             let _ = r.child.wait();
-            self.toast("تونل متوقف شد.");
+            self.toast("Tunnel stopped.");
         }
     }
 
     fn run_check(&mut self) {
         let Some(bin) = self.client_binary() else {
-            self.toast("javid-client پیدا نشد.");
+            self.toast("javid-client not found.");
             return;
         };
-        self.busy_label = Some("در حال بررسی مسیر…".into());
+        self.busy_label = Some("Checking route…".into());
         let path = self.cfg_path.to_string_lossy().into_owned();
         let out = model::run_once(&bin, &["--config", &path, "check"]);
         self.busy_label = None;
@@ -154,22 +154,22 @@ impl JavidApp {
                     }
                     self.push_log(line.to_string());
                 }
-                self.push_log("check: پایان یافت");
-                self.toast("Check route کامل شد؛ رویداد‌ها در تب Log.");
+                self.push_log("check: finished");
+                self.toast("Check route finished; events are in the Log tab.");
             }
-            Err(e) => self.toast(format!("check ناموفق: {e:#}")),
+            Err(e) => self.toast(format!("check failed: {e:#}")),
         }
     }
 
     fn run_ca(&mut self, sub: &str) {
         let Some(bin) = self.client_binary() else {
-            self.toast("javid-client پیدا نشد.");
+            self.toast("javid-client not found.");
             return;
         };
         let path = self.cfg_path.to_string_lossy().into_owned();
         let needs_root = sub != "status";
         if needs_root && !model::is_elevated() {
-            self.toast("برای نصب/حذف گواهی CA، Javid را با سطح دسترسی ریشه اجرا کنید.");
+            self.toast("Run Javid as root to install/uninstall the CA.");
             return;
         }
         match model::run_once(&bin, &["--config", &path, "ca", sub]) {
@@ -177,7 +177,7 @@ impl JavidApp {
                 for line in text.lines() {
                     self.push_log(format!("ca {sub}: {line}"));
                 }
-                self.toast(format!("ca {sub} انجام شد؛ خروجی در تب Log."));
+                self.toast(format!("ca {sub} done; output is in the Log tab."));
             }
             Err(e) => self.toast(format!("ca {sub} failed: {e:#}")),
         }
@@ -186,8 +186,8 @@ impl JavidApp {
     fn save_cfg(&mut self) {
         if let Some(cfg) = &self.cfg {
             match model::save_config(&self.cfg_path, cfg) {
-                Ok(()) => self.toast("پیکربندی ذخیره شد."),
-                Err(e) => self.toast(format!("ذخیره نشد: {e:#}")),
+                Ok(()) => self.toast("Configuration saved."),
+                Err(e) => self.toast(format!("Save failed: {e:#}")),
             }
         }
     }
@@ -209,7 +209,7 @@ impl JavidApp {
         }
         if finished {
             self.running = None;
-            self.toast("فرآیند تونل بدون دخالت شما متوقف شد؛ تب Log را ببینید.");
+            self.toast("The tunnel process exited on its own; see the Log tab.");
         }
 
         let now = Instant::now();
@@ -228,6 +228,36 @@ impl JavidApp {
     }
 }
 
+/// Small crown mark drawn with the painter (no dependency on font glyphs).
+fn crown_icon(ui: &mut egui::Ui, size: f32) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), egui::Sense::hover());
+    let at = |x: f32, y: f32| {
+        egui::pos2(rect.left() + x * rect.width(), rect.top() + y * rect.height())
+    };
+    let stroke = egui::Stroke::new((size * 0.10).max(1.4), ACCENT);
+    let outline = vec![
+        at(0.04, 0.34),
+        at(0.33, 0.62),
+        at(0.50, 0.14),
+        at(0.67, 0.62),
+        at(0.96, 0.34),
+        at(0.86, 0.82),
+        at(0.14, 0.82),
+    ];
+    ui.painter().add(egui::Shape::closed_line(outline, stroke));
+    ui.painter().rect_filled(
+        egui::Rect::from_min_max(at(0.12, 0.86), at(0.88, 0.96)),
+        egui::Rounding::ZERO,
+        ACCENT,
+    );
+}
+
+/// Small filled status dot.
+fn status_dot(ui: &mut egui::Ui, color: Color32) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::splat(9.0), egui::Sense::hover());
+    ui.painter().circle_filled(rect.center(), 4.0, color);
+}
+
 impl eframe::App for JavidApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         theme::apply(ctx, self.dark);
@@ -240,7 +270,7 @@ impl eframe::App for JavidApp {
             ui.add_space(6.0);
             ui.horizontal(|ui| {
                 ui.add_space(4.0);
-                ui.label(RichText::new("⬡").color(ACCENT).size(18.0));
+                crown_icon(ui, 18.0);
                 ui.label(RichText::new("Javid").strong().size(16.0));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.add_space(4.0);
@@ -253,7 +283,7 @@ impl eframe::App for JavidApp {
                     } else {
                         (theme::muted(self.dark), "IDLE")
                     };
-                    ui.colored_label(dot, "■");
+                    status_dot(ui, dot);
                     ui.label(RichText::new(label).monospace().small());
                 });
             });
@@ -352,14 +382,14 @@ impl JavidApp {
 
     // -- 01 Home: start/stop the tunnel and watch it live. ------------------
     fn tab_home(&mut self, ui: &mut egui::Ui) {
-        self.section_title(ui, "Home", "کنترل روشن/خاموش کردن تونل javid-client و وضعیت زنده‌ی آن.");
+        self.section_title(ui, "Home", "Start and stop the javid-client tunnel and watch its live status.");
 
         if self.cfg.is_none() {
-            ui.colored_label(ACCENT, "هنوز پیکربندی‌ای ساخته نشده. ابتدا به تب Settings بروید.");
+            ui.colored_label(ACCENT, "No configuration yet. Go to the Settings tab first.");
             return;
         }
         if self.client_binary().is_none() {
-            ui.colored_label(ACCENT, "فایل اجرایی javid-client کنار Javid یا در PATH پیدا نشد.");
+            ui.colored_label(ACCENT, "javid-client was not found next to Javid or on PATH.");
         }
 
         ui.horizontal(|ui| {
@@ -406,17 +436,17 @@ impl JavidApp {
             if let Some(bin) = self.client_binary() {
                 ui.monospace(format!("{} --config {} start", bin.display(), self.cfg_path.display()));
             } else {
-                ui.label("javid-client پیدا نشد.");
+                ui.label("javid-client not found.");
             }
         });
     }
 
     // -- 02 Settings: connection, protocol, CA identity, advanced info. ----
     fn tab_settings(&mut self, ui: &mut egui::Ui) {
-        self.section_title(ui, "Settings", "اتصال به سرور، حالت spoof، گواهی CA و اطلاعات پیشرفته.");
+        self.section_title(ui, "Settings", "Server connection, spoof mode, CA identity and advanced info.");
 
         if self.cfg.is_none() {
-            if ui.button("ساخت پیکربندی جدید").clicked() {
+            if ui.button("Create new configuration").clicked() {
                 self.cfg = Some(model::blank_config());
             }
             if let Some(err) = &self.cfg_load_error {
@@ -432,7 +462,7 @@ impl JavidApp {
         {
             let cfg = self.cfg.as_mut().unwrap();
             egui::Grid::new("conn-grid").num_columns(2).spacing(Vec2::new(12.0, 10.0)).show(ui, |ui| {
-                ui.label("Server (IP یا دامنه)");
+                ui.label("Server (IP or domain)");
                 ui.text_edit_singleline(&mut cfg.server);
                 ui.end_row();
 
@@ -450,13 +480,13 @@ impl JavidApp {
                 });
                 ui.end_row();
 
-                ui.label("Public IP این کلاینت");
+                ui.label("This client's public IP");
                 ui.horizontal(|ui| {
                     ui.text_edit_singleline(&mut cfg.public_ip);
                     if ui.small_button("Detect").clicked() {
                         match javid::detect_public_ip() {
                             Ok(ip) => cfg.public_ip = ip,
-                            Err(e) => pending_toast = Some(format!("تشخیص IP ناموفق: {e:#}")),
+                            Err(e) => pending_toast = Some(format!("IP detection failed: {e:#}")),
                         }
                     }
                 });
@@ -513,7 +543,7 @@ impl JavidApp {
 
             if choice == 1 || choice == 3 {
                 ui.add_space(8.0);
-                ui.label("SNI domain (مثلاً time.ir)");
+                ui.label("SNI domain (e.g. time.ir)");
                 let mut sni = cfg.sni.clone().unwrap_or_default();
                 if ui.text_edit_singleline(&mut sni).changed() {
                     cfg.sni = if sni.is_empty() { None } else { Some(sni) };
@@ -539,8 +569,8 @@ impl JavidApp {
         self.subsection(ui, "IDENTITY (CA)");
         if let Some(cfg) = &self.cfg {
             ui.label(format!(
-                "CA در پیکربندی: {}",
-                if cfg.ca_cert_pem.is_some() { "موجود" } else { "ساخته نشده" }
+                "CA in config: {}",
+                if cfg.ca_cert_pem.is_some() { "present" } else { "not created" }
             ));
         }
         ui.add_space(4.0);
@@ -556,7 +586,7 @@ impl JavidApp {
             }
         });
         ui.add_space(4.0);
-        ui.label(RichText::new("خروجی این دستورها در تب Log اضافه می‌شود.").small().color(theme::muted(self.dark)));
+        ui.label(RichText::new("Output from these commands is added to the Log tab.").small().color(theme::muted(self.dark)));
 
         self.divider(ui);
 
@@ -565,11 +595,11 @@ impl JavidApp {
         ui.label(format!("Config: {}", self.cfg_path.display()));
         ui.label(format!(
             "javid-client: {}",
-            self.client_binary().map(|p| p.display().to_string()).unwrap_or_else(|| "پیدا نشد".into())
+            self.client_binary().map(|p| p.display().to_string()).unwrap_or_else(|| "not found".into())
         ));
         ui.label(format!(
-            "javid-server (برای یادآوری؛ روی این کلاینت اجرا نمی‌شود): {}",
-            self.server_binary_hint().map(|p| p.display().to_string()).unwrap_or_else(|| "پیدا نشد".into())
+            "javid-server (for reference; not run on this client): {}",
+            self.server_binary_hint().map(|p| p.display().to_string()).unwrap_or_else(|| "not found".into())
         ));
         ui.add_space(8.0);
         if ui.button("Open config folder").clicked() {
@@ -592,7 +622,7 @@ impl JavidApp {
 
     // -- 03 Log: live activity from javid-client plus CA/check output. -----
     fn tab_log(&mut self, ui: &mut egui::Ui) {
-        self.section_title(ui, "Log", "خروجی زنده‌ی javid-client؛ رویدادهای Check route و CA هم همین‌جا نشان داده می‌شوند.");
+        self.section_title(ui, "Log", "Live javid-client output; Check route and CA events also show up here.");
 
         ui.horizontal(|ui| {
             if ui.small_button("Clear").clicked() {
@@ -624,15 +654,15 @@ impl JavidApp {
 
     // -- 04 About: version, status and the creator's links. ----------------
     fn tab_about(&mut self, ui: &mut egui::Ui) {
-        self.section_title(ui, "About", "نسخه، وضعیت کلی Javid و راه‌های ارتباط با سازنده.");
+        self.section_title(ui, "About", "Version, overall Javid status and ways to reach the creator.");
         ui.label(format!("Javid: {}", env!("CARGO_PKG_VERSION")));
         ui.label(format!("Javid protocol version: {}", javid::PROTO_VERSION));
-        ui.label(format!("Elevated (root/admin): {}", if model::is_elevated() { "بله" } else { "خیر" }));
+        ui.label(format!("Elevated (root/admin): {}", if model::is_elevated() { "yes" } else { "no" }));
         ui.add_space(8.0);
         ui.checkbox(&mut self.dark, "Dark mode");
         ui.add_space(8.0);
         ui.label(
-            RichText::new("به‌روزرسانی خودکار در این نسخه وجود ندارد؛ نسخه‌های جدید را از صفحه‌ی Releases مخزن دانلود کنید.")
+            RichText::new("There is no auto-update in this version; download new releases from the repository's Releases page.")
                 .small()
                 .color(theme::muted(self.dark)),
         );

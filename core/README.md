@@ -27,14 +27,14 @@ sudo ./javid-client ca uninstall  # remove it from every trust-store location it
 ```
 `uninstall` only touches the system trust store; it never edits `javid-client.json`, so
 `ca install` puts the same CA right back. Installing again (after `setup` or after a
-previous `ca install`) replaces any older DF CA already in the store instead of adding a
+previous `ca install`) replaces any older Javid CA already in the store instead of adding a
 second one.
 
 ## Lab-only DNS override
-Set `DF_RESOLVE` on `javid-client start` (or `check`) to skip DoH for chosen hosts, e.g. when
+Set `JAVID_RESOLVE` on `javid-client start` (or `check`) to skip DoH for chosen hosts, e.g. when
 testing against a local origin that has no public DNS entry:
 ```
-DF_RESOLVE="site.test=127.0.0.1,other.test=10.0.0.2" sudo ./javid-client start
+JAVID_RESOLVE="site.test=127.0.0.1,other.test=10.0.0.2" sudo ./javid-client start
 ```
 Each entry is `host=ip`; the host must be a DNS name (not an IP) and the address must parse.
 Real DoH lookups for every other host are unaffected and are now cached per the record's TTL
@@ -163,7 +163,7 @@ Origin IPs are resolved via DoH (`https://8.8.8.8/resolve`) to bypass the local 
   are cached and reused instead of being regenerated on every request.
 - New `javid-client check [--host H]`: tests the handshake with javid-server (protocol version,
   token, mode) without starting the proxy, and optionally does one real end-to-end fetch.
-- New `DF_RESOLVE` lab override for pointing chosen hostnames at a local IP without DNS.
+- New `JAVID_RESOLVE` lab override for pointing chosen hostnames at a local IP without DNS.
 - Clearer start-up warnings on what IP spoof and SNI spoof can and cannot do on a real
   network, repeated by `check`.
 - New `javid-client ca status|install|uninstall`: inspect, install or remove the local CA from

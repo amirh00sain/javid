@@ -113,7 +113,7 @@ fn ca_params() -> Result<rcgen::CertificateParams> {
     params.key_usages = vec![rcgen::KeyUsagePurpose::KeyCertSign, rcgen::KeyUsagePurpose::CrlSign];
     params
         .distinguished_name
-        .push(rcgen::DnType::CommonName, "DF Local CA");
+        .push(rcgen::DnType::CommonName, "Javid Local CA");
     Ok(params)
 }
 
@@ -936,9 +936,9 @@ async fn main() -> Result<()> {
             if cfg.ip_spoof && cfg.fake_src_ip.is_empty() {
                 bail!("IP spoof needs a fake source IP; run setup again");
             }
-            if let Ok(spec) = std::env::var("DF_RESOLVE") {
+            if let Ok(spec) = std::env::var("JAVID_RESOLVE") {
                 let overrides = parse_resolve_overrides(&spec)?;
-                println!("DF_RESOLVE lab override active (DoH skipped for): {:?}", overrides);
+                println!("JAVID_RESOLVE lab override active (DoH skipped for): {:?}", overrides);
             }
             if try_spoof {
                 if cfg.fake_src_ip.is_empty() {

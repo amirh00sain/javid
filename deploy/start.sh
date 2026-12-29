@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-shot installer for javid-server. Run on the server as root:
-#   curl -fsSL https://raw.githubusercontent.com/amirh00sain/javid/main/deploy/start.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/amith00sain/javid/main/deploy/start.sh | sudo bash
 #
 # What it does:
 #   - downloads the javid-server binary from this repo's latest GitHub Release
@@ -8,11 +8,11 @@
 #   - installs the `javid` management menu to /usr/local/bin/javid (already on PATH)
 #   - installs + enables a systemd unit so javid-server always runs and restarts on boot
 #
-# Built from github.com/amirh00sain/javid -- change REPO below (or export JAVID_REPO)
+# Built from github.com/amith00sain/javid -- change REPO below (or export JAVID_REPO)
 # if you publish your own fork under a different owner/repo.
 set -euo pipefail
 
-REPO="${JAVID_REPO:-amirh00sain/javid}"
+REPO="${JAVID_REPO:-amith00sain/javid}"
 BIN_DIR="/usr/local/bin"
 CONF_DIR="/etc/javid-server"
 STATE_DIR="/var/lib/javid-server"
@@ -22,7 +22,7 @@ CFG_PATH="${CONF_DIR}/javid-server.json"
 
 require_root() {
   if [ "$(id -u)" -ne 0 ]; then
-    echo "این اسکریپت باید با root اجرا شود (sudo bash start.sh)" >&2
+    echo "This script must be run as root (sudo bash start.sh)" >&2
     exit 1
   fi
 }
@@ -31,7 +31,7 @@ detect_arch() {
   case "$(uname -m)" in
     x86_64|amd64) echo "x86_64" ;;
     aarch64|arm64) echo "aarch64" ;;
-    *) echo "نوع پردازنده پشتیبانی نشده: $(uname -m)" >&2; exit 1 ;;
+    *) echo "unsupported CPU architecture: $(uname -m)" >&2; exit 1 ;;
   esac
 }
 
@@ -41,9 +41,9 @@ fetch_binary() {
   asset="javid-server-linux-${arch}"
   url="https://github.com/${REPO}/releases/latest/download/${asset}"
   tmp="$(mktemp)"
-  echo "در حال دانلود ${asset} از ${REPO} ..."
+  echo "Downloading ${asset} from ${REPO} ..."
   if ! curl -fsSL "$url" -o "$tmp"; then
-    echo "دانلود ناموفق بود. مطمئن شوید یک Release منتشر شده و REPO درست تنظیم شده (فعلاً: ${REPO})." >&2
+    echo "Download failed. Make sure a GitHub Release has been published and REPO is set correctly (currently: ${REPO})." >&2
     rm -f "$tmp"
     exit 1
   fi
@@ -58,7 +58,7 @@ fetch_javid() {
   if curl -fsSL "$url" -o "$tmp"; then
     install -m 0755 "$tmp" "${BIN_DIR}/javid"
   else
-    echo "دانلود javid ناموفق بود؛ از نسخه‌ی همراه همین اسکریپت استفاده می‌کنم." >&2
+    echo "Downloading javid failed; using the copy that ships with this script instead." >&2
   fi
   rm -f "$tmp"
 }
@@ -73,7 +73,7 @@ EOF
     cat > "$CFG_PATH" <<EOF
 {"listen":"0.0.0.0:1234","token":"CHANGE-ME","public_ip":""}
 EOF
-    echo "یک javid-server.json پیش‌فرض در ${CFG_PATH} ساخته شد -- token را حتماً عوض کنید." >&2
+    echo "Created a default javid-server.json at ${CFG_PATH} -- make sure to change the token." >&2
   fi
   cat > "$UNIT_PATH" <<EOF
 [Unit]
@@ -105,8 +105,8 @@ main() {
   fetch_javid
   write_unit
   echo
-  echo "نصب شد. وضعیت: systemctl status javid-server"
-  echo "مدیریت: javid"
+  echo "Installed. Status: systemctl status javid-server"
+  echo "Manage: javid"
 }
 
 main "$@"

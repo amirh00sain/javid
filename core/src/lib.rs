@@ -313,20 +313,20 @@ pub fn valid_host(h: &str) -> bool {
     })
 }
 
-/// Parse a lab override list, e.g. `DF_RESOLVE="site.test=127.0.0.1,other.test=10.0.0.2"`.
+/// Parse a lab override list, e.g. `JAVID_RESOLVE="site.test=127.0.0.1,other.test=10.0.0.2"`.
 pub fn parse_resolve_overrides(spec: &str) -> Result<Vec<(String, String)>> {
     let mut out = Vec::new();
     for item in spec.split(',').map(str::trim).filter(|s| !s.is_empty()) {
         let (host, ip) = item
             .split_once('=')
-            .with_context(|| format!("DF_RESOLVE entry {:?} must look like host=ip", item))?;
+            .with_context(|| format!("JAVID_RESOLVE entry {:?} must look like host=ip", item))?;
         let host = host.trim().to_ascii_lowercase();
         let ip = ip.trim();
         if host.parse::<IpAddr>().is_ok() || !valid_host(&host) {
-            bail!("DF_RESOLVE host {:?} is not a valid DNS name", host);
+            bail!("JAVID_RESOLVE host {:?} is not a valid DNS name", host);
         }
         ip.parse::<IpAddr>()
-            .with_context(|| format!("DF_RESOLVE address {:?} is not an IP", ip))?;
+            .with_context(|| format!("JAVID_RESOLVE address {:?} is not an IP", ip))?;
         out.push((host, ip.to_string()));
     }
     Ok(out)
@@ -336,7 +336,7 @@ type DnsCache = Mutex<HashMap<String, (String, Instant)>>;
 static DNS_CACHE: OnceLock<DnsCache> = OnceLock::new();
 
 /// Turn a host name into the IP address to connect to.
-/// Order: IP literal as-is, then the DF_RESOLVE lab override, then a cached DoH answer,
+/// Order: IP literal as-is, then the JAVID_RESOLVE lab override, then a cached DoH answer,
 /// then a fresh DoH query. Invalid names are refused before anything is sent.
 pub async fn resolve_target(host: &str) -> Result<String> {
     let host = host.trim().to_ascii_lowercase();
@@ -346,7 +346,7 @@ pub async fn resolve_target(host: &str) -> Result<String> {
     if !valid_host(&host) {
         bail!("invalid host name {:?}", host);
     }
-    if let Ok(spec) = std::env::var("DF_RESOLVE") {
+    if let Ok(spec) = std::env::var("JAVID_RESOLVE") {
         if let Some((_, ip)) = parse_resolve_overrides(&spec)?.into_iter().find(|(h, _)| *h == host) {
             return Ok(ip);
         }
@@ -461,13 +461,18 @@ fn decode_pem_block_der(block: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-fn is_df_ca_block(block: &str) -> bool {
+fn is_javid_ca_block(block: &str) -> bool {
+    // Matches the current subject ("Javid Local CA") and the legacy "DF Local CA" name so
+    // certificates installed by earlier builds are still found and replaced cleanly.
     decode_pem_block_der(block)
-        .map(|der| der.windows(11).any(|w| w == b"DF Local CA"))
+        .map(|der| {
+            der.windows(14).any(|w| w == b"Javid Local CA")
+                || der.windows(11).any(|w| w == b"DF Local CA")
+        })
         .unwrap_or(false)
 }
 
-/// Install a CA certificate into the local trust stores, replacing any previous DF CA
+/// Install a CA certificate into the local trust stores, replacing any previous Javid CA
 /// (all earlier generations share the same subject, which makes OpenSSL pick the wrong one).
 pub fn install_ca(pem: &str) -> Result<Vec<String>> {
     let mut actions = Vec::new();
@@ -527,13 +532,13 @@ pub fn install_ca(pem: &str) -> Result<Vec<String>> {
         }
     }
 
-    // Fallback: rewrite the OpenSSL bundle, removing every old "DF Local CA" block.
+    // Fallback: rewrite the OpenSSL bundle, removing every stale Javid CA block.
     let bundle = CA_FALLBACK_BUNDLE;
     let existing = std::fs::read_to_string(bundle).unwrap_or_default();
     let mut out = String::new();
     let mut removed = 0usize;
     for block in pem_cert_blocks(&existing) {
-        if is_df_ca_block(&block) {
+        if is_javid_ca_block(&block) {
             removed += 1;
         } else {
             out.push_str(&block);
@@ -544,7 +549,7 @@ pub fn install_ca(pem: &str) -> Result<Vec<String>> {
     out.push('\n');
     std::fs::write(bundle, out)?;
     actions.push(format!(
-        "installed CA into {} (removed {} stale DF CA entries)",
+        "installed CA into {} (removed {} stale Javid CA entries)",
         bundle, removed
     ));
     Ok(actions)
@@ -565,7 +570,7 @@ pub fn ca_status() -> Result<Vec<String>> {
         }
     }
     if let Ok(existing) = std::fs::read_to_string(CA_FALLBACK_BUNDLE) {
-        let n = pem_cert_blocks(&existing).iter().filter(|b| is_df_ca_block(b)).count();
+        let n = pem_cert_blocks(&existing).iter().filter(|b| is_javid_ca_block(b)).count();
         if n > 0 {
             lines.push(format!(
                 "installed: {} ({} entr{})",
@@ -622,13 +627,13 @@ pub fn uninstall_ca() -> Result<Vec<String>> {
         }
     }
 
-    // Fallback bundle: strip any DF CA block regardless of how it got there (covers systems
+    // Fallback bundle: strip any Javid CA block regardless of how it got there (covers systems
     // with neither update helper, where install_ca wrote straight into the bundle).
     if let Ok(existing) = std::fs::read_to_string(CA_FALLBACK_BUNDLE) {
         let mut out = String::new();
         let mut removed = 0usize;
         for block in pem_cert_blocks(&existing) {
-            if is_df_ca_block(&block) {
+            if is_javid_ca_block(&block) {
                 removed += 1;
             } else {
                 out.push_str(&block);
@@ -639,12 +644,12 @@ pub fn uninstall_ca() -> Result<Vec<String>> {
         }
         if removed > 0 {
             std::fs::write(CA_FALLBACK_BUNDLE, out)?;
-            actions.push(format!("removed {} DF CA entr{} from {}", removed, if removed == 1 { "y" } else { "ies" }, CA_FALLBACK_BUNDLE));
+            actions.push(format!("removed {} Javid CA entr{} from {}", removed, if removed == 1 { "y" } else { "ies" }, CA_FALLBACK_BUNDLE));
         }
     }
 
     if actions.is_empty() {
-        actions.push("no DF CA found in any known trust store".to_string());
+        actions.push("no Javid CA found in any known trust store".to_string());
     }
     Ok(actions)
 }
