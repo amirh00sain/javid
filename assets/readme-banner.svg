@@ -1,0 +1,49 @@
+<svg viewBox="0 0 1000 260" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f0c29"/>
+      <stop offset="50%" stop-color="#1b1f3b"/>
+      <stop offset="100%" stop-color="#24243e"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#7f5af0"/>
+      <stop offset="100%" stop-color="#2cb67d"/>
+    </linearGradient>
+    <radialGradient id="dot" r="1">
+      <stop offset="0%" stop-color="#2cb67d" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#2cb67d" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1000" height="260" rx="22" fill="url(#bg)"/>
+
+  <!-- soft ambient glows -->
+  <circle cx="860" cy="60" r="140" fill="url(#dot)"/>
+  <circle cx="120" cy="220" r="120" fill="url(#dot)" opacity="0.6"/>
+
+  <!-- shield -->
+  <g transform="translate(70,55)">
+    <path d="M70 0 L140 25 V95 C140 140 105 168 70 180 C35 168 0 140 0 95 V25 Z"
+          fill="none" stroke="url(#glow)" stroke-width="6"/>
+    <path d="M70 20 L120 38 V92 C120 126 95 148 70 158 C45 148 20 126 20 92 V38 Z"
+          fill="#141830" opacity="0.6"/>
+    <path d="M42 90 L62 110 L100 60" fill="none" stroke="#2cb67d" stroke-width="8"
+          stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- signal waves -->
+  <g stroke="url(#glow)" stroke-width="4" fill="none" opacity="0.85">
+    <path d="M250 150 Q275 110 300 150"/>
+    <path d="M235 160 Q275 95 315 160"/>
+    <path d="M220 170 Q275 80 330 170"/>
+  </g>
+
+  <!-- wordmark -->
+  <text x="370" y="130" font-family="Segoe UI, Tahoma, Arial, sans-serif" font-size="78"
+        font-weight="700" fill="#ffffff" letter-spacing="2">JAVID</text>
+  <text x="372" y="168" font-family="Segoe UI, Tahoma, Arial, sans-serif" font-size="22"
+        fill="#9aa5c9" letter-spacing="3">YOUR GATEWAY TO A FREE INTERNET</text>
+
+  <!-- bottom accent line -->
+  <rect x="372" y="182" width="560" height="4" rx="2" fill="url(#glow)"/>
+</svg>
