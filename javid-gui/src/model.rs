@@ -51,8 +51,42 @@ fn which_in_path(name: &str) -> Option<PathBuf> {
         .find(|p| p.is_file())
 }
 
+/// Writable per-user config directory. The executable itself may live on a read-only
+/// mount (for example inside an AppImage), so the config cannot sit next to it:
+///   Linux:   $XDG_CONFIG_HOME/javid or ~/.config/javid
+///   macOS:   ~/Library/Application Support/Javid
+///   Windows: %APPDATA%\Javid
+/// Falls back to the executable's folder when none of those environment variables exist.
+pub fn config_dir() -> PathBuf {
+    if cfg!(target_os = "windows") {
+        if let Some(appdata) = std::env::var_os("APPDATA") {
+            if !appdata.is_empty() {
+                return PathBuf::from(appdata).join("Javid");
+            }
+        }
+    } else if cfg!(target_os = "macos") {
+        if let Some(home) = std::env::var_os("HOME") {
+            if !home.is_empty() {
+                return PathBuf::from(home).join("Library").join("Application Support").join("Javid");
+            }
+        }
+    } else {
+        if let Some(xdg) = std::env::var_os("XDG_CONFIG_HOME") {
+            if !xdg.is_empty() {
+                return PathBuf::from(xdg).join("javid");
+            }
+        }
+        if let Some(home) = std::env::var_os("HOME") {
+            if !home.is_empty() {
+                return PathBuf::from(home).join(".config").join("javid");
+            }
+        }
+    }
+    exe_dir()
+}
+
 pub fn config_path() -> PathBuf {
-    exe_dir().join("javid-client.json")
+    config_dir().join("javid-client.json")
 }
 
 pub fn load_config(path: &Path) -> Result<ClientCfg> {
@@ -63,7 +97,19 @@ pub fn load_config(path: &Path) -> Result<ClientCfg> {
 
 pub fn save_config(path: &Path, cfg: &ClientCfg) -> Result<()> {
     let text = serde_json::to_string_pretty(cfg)?;
-    std::fs::write(path, text).with_context(|| format!("cannot write {}", path.display()))
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)
+            .with_context(|| format!("cannot create {}", dir.display()))?;
+    }
+    // The config holds the token and the CA private key, so keep it 0600 on unix.
+    #[cfg(unix)]
+    {
+        javid::write_secret_file(path, &text)
+    }
+    #[cfg(not(unix))]
+    {
+        std::fs::write(path, text).with_context(|| format!("cannot write {}", path.display()))
+    }
 }
 
 /// A brand-new config with sane placeholders; every field is editable on the
@@ -101,20 +147,42 @@ pub struct RunningProcess {
     pub started_at: Instant,
 }
 
-/// Spawns `program args...`, piping stdout+stderr, and starts a thread that appends every
-/// line to `log` (keeping the last MAX_LOG_LINES) while quietly diverting the two control
-/// lines javid-client/javid-server print -- "STAT <up> <down>" and "EXITIP <ip>" -- into `stats`
-/// instead of showing them verbatim (they are polling output, not events the person
-/// asked to see).
-pub fn spawn_logged(program: &Path, args: &[&str]) -> Result<RunningProcess> {
+/// Builds the command to run `program args...`. On Linux, when `needs_root` is set and the
+/// GUI is not root itself, the child is launched through `pkexec` so the desktop shows a
+/// password prompt. The GUI window itself must keep running as the normal user: running it
+/// with `sudo` breaks the connection to the X11/Wayland display.
+fn command_for(program: &Path, args: &[&str], needs_root: bool) -> Command {
+    #[cfg(target_os = "linux")]
+    if needs_root && !is_elevated() {
+        let mut cmd = Command::new("pkexec");
+        cmd.arg(program).args(args);
+        return cmd;
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = needs_root;
     let mut cmd = Command::new(program);
-    cmd.args(args)
-        .stdin(Stdio::null())
+    cmd.args(args);
+    cmd
+}
+
+/// Spawns `program args...` piping stdout+stderr and starts a thread that appends every
+/// line to `log` (keeping the last MAX_LOG_LINES) while quietly diverting the two control
+/// lines javid-client/javid-server print -- "STAT <up> <down>" and "EXITIP <ip>" -- into
+/// `stats` instead of showing them verbatim (they are polling output, not events the
+/// person asked to see). When `needs_root` is set the child is launched through pkexec on
+/// Linux, because `javid-client start` needs root (and the GUI itself must stay unprivileged).
+pub fn spawn_logged_root(program: &Path, args: &[&str]) -> Result<RunningProcess> {
+    spawn_with(command_for(program, args, true))
+}
+
+fn spawn_with(mut cmd: Command) -> Result<RunningProcess> {
+    let program = cmd.get_program().to_string_lossy().into_owned();
+    cmd.stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     let mut child = cmd
         .spawn()
-        .with_context(|| format!("failed to start {}", program.display()))?;
+        .with_context(|| format!("failed to start {program}"))?;
 
     let log: Arc<Mutex<VecDeque<String>>> = Arc::new(Mutex::new(VecDeque::new()));
     let stats = Arc::new(Mutex::new(LiveStats::default()));
@@ -159,15 +227,37 @@ pub fn spawn_logged(program: &Path, args: &[&str]) -> Result<RunningProcess> {
     Ok(RunningProcess { child, log, stats, started_at: Instant::now() })
 }
 
-/// Runs `program args...` to completion (used for quick one-shot commands such as
-/// `ca status` or `check`) and returns its combined, line-joined output.
+/// Runs `program args...` to completion as the current user (used for quick one-shot
+/// commands such as `ca status` or `check`) and returns its combined output.
 pub fn run_once(program: &Path, args: &[&str]) -> Result<String> {
-    let out = Command::new(program)
-        .args(args)
+    run_with(command_for(program, args, false))
+}
+
+/// Runs `program args...` to completion, asking for root first when needed (`ca install`,
+/// `ca uninstall`) via pkexec on Linux.
+pub fn run_once_root(program: &Path, args: &[&str]) -> Result<String> {
+    run_with(command_for(program, args, true))
+}
+
+fn run_with(mut cmd: Command) -> Result<String> {
+    let program = cmd.get_program().to_string_lossy().into_owned();
+    let out = cmd
         .output()
-        .with_context(|| format!("failed to run {}", program.display()))?;
+        .with_context(|| format!("failed to run {program}"))?;
     let mut text = String::from_utf8_lossy(&out.stdout).into_owned();
-    text.push_str(&String::from_utf8_lossy(&out.stderr));
+    let err = String::from_utf8_lossy(&out.stderr);
+    if !err.is_empty() {
+        if !text.is_empty() && !text.ends_with('\n') {
+            text.push('\n');
+        }
+        text.push_str(&err);
+    }
+    if !out.status.success() {
+        if !text.is_empty() && !text.ends_with('\n') {
+            text.push('\n');
+        }
+        text.push_str(&format!("[exit status: {}]", out.status));
+    }
     Ok(text)
 }
 

@@ -109,13 +109,11 @@ impl JavidApp {
             self.toast("Could not find javid-client next to Javid.");
             return;
         };
-        if !model::is_elevated() {
-            self.toast("Run Javid as root/administrator to start the tunnel.");
-            return;
-        }
+        // The GUI stays a normal-user process; on Linux the child is launched through
+        // pkexec (desktop password prompt) because `javid-client start` needs root.
         let cfg_path = self.cfg_path.to_string_lossy();
         let args = ["--config", cfg_path.as_ref(), "start"];
-        match model::spawn_logged(&bin, &args) {
+        match model::spawn_logged_root(&bin, &args) {
             Ok(proc) => {
                 self.running = Some(proc);
                 self.last_up = 0;
@@ -167,12 +165,13 @@ impl JavidApp {
             return;
         };
         let path = self.cfg_path.to_string_lossy().into_owned();
-        let needs_root = sub != "status";
-        if needs_root && !model::is_elevated() {
-            self.toast("Run Javid as root to install/uninstall the CA.");
-            return;
-        }
-        match model::run_once(&bin, &["--config", &path, "ca", sub]) {
+        let args: [&str; 4] = ["--config", path.as_str(), "ca", sub];
+        let outcome = if sub == "status" {
+            model::run_once(&bin, &args)
+        } else {
+            model::run_once_root(&bin, &args)
+        };
+        match outcome {
             Ok(text) => {
                 for line in text.lines() {
                     self.push_log(format!("ca {sub}: {line}"));

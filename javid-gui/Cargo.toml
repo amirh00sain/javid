@@ -29,4 +29,5 @@ section = "net"
 priority = "optional"
 assets = [
     ["target/release/javid", "usr/bin/", "755"],
+    ["target/release/javid-client", "usr/bin/", "755"],
 ]

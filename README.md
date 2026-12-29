@@ -61,9 +61,16 @@ going live.
 ### On your own computer:
 
 1. Download the latest build from **[Releases](https://github.com/amith00sain/javid/releases)**.
-2. Run the app (`Javid` on Linux/Windows/macOS).
+2. Run the app as your normal user — **do not run it with `sudo`** (a root GUI cannot reach
+   your X11/Wayland display, and starting the tunnel asks for your password on its own via
+   `pkexec`).
 3. Open **Settings**, fill in the server address, token and the fields for your spoof mode,
    save, then press **Start tunnel** on the Home tab. 🎉
+
+The desktop app keeps its config in a per-user folder (it may live on a read-only mount,
+e.g. an AppImage): `~/.config/javid/javid-client.json` on Linux,
+`~/Library/Application Support/Javid/javid-client.json` on macOS, `%APPDATA%\Javid\javid-client.json`
+on Windows. `javid-client` is bundled next to the app in the AppImage and `.deb`.
 
 ### Command line
 
